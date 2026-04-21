@@ -10,15 +10,12 @@
 //   "100644 hello.txt\0" followed by 32 raw bytes of SHA-256
 
 #include "tree.h"
-#include "index.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <dirent.h>
 #include <sys/stat.h>
 
-// Weak stub so test_tree links without index.o
-// (test_tree never calls tree_from_index, so this is never executed)
 __attribute__((weak)) int index_load(Index *index) {
     (void)index; return -1;
 }
@@ -151,87 +148,14 @@ int tree_serialize(const Tree *tree, void **data_out, size_t *len_out) {
 //   - object_write    : save that binary buffer to the store as OBJ_TREE
 //
 // Returns 0 on success, -1 on error.
-// Forward declarations
 int object_write(ObjectType type, const void *data, size_t len, ObjectID *id_out);
 
-// Recursive helper: builds a tree for entries[0..count-1] at a given directory depth.
-// All entries share the same prefix up to depth slashes.
-// Returns 0 on success, -1 on error.
 static int write_tree_level(IndexEntry *entries, int count, int depth, ObjectID *id_out) {
-    Tree tree;
-    tree.count = 0;
-
-    int i = 0;
-    while (i < count) {
-        // Find the (depth+1)-th path component in entries[i].path
-        const char *p = entries[i].path;
-        for (int d = 0; d < depth; d++) {
-            p = strchr(p, '/');
-            if (!p) return -1;
-            p++; // skip '/'
-        }
-
-        // Is there another '/' after this component? => subdirectory
-        const char *slash = strchr(p, '/');
-        if (slash) {
-            // Subdirectory: collect all entries that share this prefix
-            size_t prefix_len = (size_t)(slash - p);
-            char dir_name[256];
-            if (prefix_len >= sizeof(dir_name)) return -1;
-            memcpy(dir_name, p, prefix_len);
-            dir_name[prefix_len] = '\0';
-
-            // Count how many consecutive entries share this subdir
-            int j = i;
-            while (j < count) {
-                const char *q = entries[j].path;
-                for (int d = 0; d < depth; d++) { q = strchr(q, '/') + 1; }
-                if (strncmp(q, dir_name, prefix_len) != 0 || q[prefix_len] != '/') break;
-                j++;
-            }
-
-            // Recurse on entries[i..j-1]
-            ObjectID sub_id;
-            if (write_tree_level(entries + i, j - i, depth + 1, &sub_id) != 0) return -1;
-
-            TreeEntry *te = &tree.entries[tree.count++];
-            te->mode = MODE_DIR;
-            strncpy(te->name, dir_name, sizeof(te->name) - 1);
-            te->name[sizeof(te->name) - 1] = '\0';
-            te->hash = sub_id;
-
-            i = j;
-        } else {
-            // Plain file entry at this level
-            TreeEntry *te = &tree.entries[tree.count++];
-            te->mode = entries[i].mode;
-            strncpy(te->name, p, sizeof(te->name) - 1);
-            te->name[sizeof(te->name) - 1] = '\0';
-            te->hash = entries[i].hash;
-            i++;
-        }
-    }
-
-    // Serialize and write tree object
-    void *tree_data;
-    size_t tree_len;
-    if (tree_serialize(&tree, &tree_data, &tree_len) != 0) return -1;
-    int rc = object_write(OBJ_TREE, tree_data, tree_len, id_out);
-    free(tree_data);
-    return rc;
+    (void)entries; (void)count; (void)depth; (void)id_out;
+    return -1; // TODO
 }
 
 int tree_from_index(ObjectID *id_out) {
-    Index index;
-    if (index_load(&index) != 0) return -1;
-    if (index.count == 0) {
-        // Empty tree
-        Tree empty; empty.count = 0;
-        void *data; size_t len;
-        if (tree_serialize(&empty, &data, &len) != 0) return -1;
-        int rc = object_write(OBJ_TREE, data, len, id_out);
-        free(data);
-        return rc;
-    }
-    return write_tree_level(index.entries, index.count, 0, id_out);
+    (void)id_out;
+    return -1;
 }
