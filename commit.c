@@ -193,6 +193,12 @@ int head_update(const ObjectID *new_commit) {
 //   - head_update       : moves the branch pointer to your new commit
 //
 // Returns 0 on success, -1 on error.
+/*
+ * commit_create: builds a full commit object from the current staging area.
+ * Calls tree_from_index to snapshot staged files, reads HEAD for the parent,
+ * serializes to text format, writes as OBJ_COMMIT, then updates the branch ref.
+ * First commit has no parent — head_read returns -1 and has_parent stays 0.
+ */
 int commit_create(const char *message, ObjectID *commit_id_out) {
     Commit c;
     memset(&c, 0, sizeof(c));
