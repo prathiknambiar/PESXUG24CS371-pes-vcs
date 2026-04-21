@@ -151,6 +151,13 @@ int tree_serialize(const Tree *tree, void **data_out, size_t *len_out) {
 // Returns 0 on success, -1 on error.
 int object_write(ObjectType type, const void *data, size_t len, ObjectID *id_out);
 
+/*
+ * write_tree_level: recursively builds tree objects from index entries.
+ * Groups entries sharing a common directory prefix into subtrees.
+ * Flat files at the current depth are added directly as blob entries.
+ * tree_from_index is the entry point — loads the index and calls this.
+ */
+ 
 static int write_tree_level(IndexEntry *entries, int count, int depth, ObjectID *id_out) {
     Tree tree;
     tree.count = 0;
