@@ -136,6 +136,16 @@ int index_status(const Index *index) {
 //   - hex_to_hash                      : converting the parsed string to ObjectID
 //
 // Returns 0 on success, -1 on error.
+/*
+ * index_load: reads .pes/index line by line into memory.
+ * Missing file is not an error — means no files staged yet.
+ *
+ * index_save: writes sorted entries atomically via temp+rename.
+ * Heap-allocates the sorted copy — Index is ~20MB, too large for stack.
+ *
+ * index_add: hashes file contents as a blob, then updates the index entry.
+ * Uses lstat metadata (mtime, size) for fast change detection in status.
+ */
 int index_load(Index *index) {
     index->count = 0;
     FILE *f = fopen(INDEX_FILE, "r");
