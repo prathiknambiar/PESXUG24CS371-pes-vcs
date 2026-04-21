@@ -151,8 +151,28 @@ int tree_serialize(const Tree *tree, void **data_out, size_t *len_out) {
 int object_write(ObjectType type, const void *data, size_t len, ObjectID *id_out);
 
 static int write_tree_level(IndexEntry *entries, int count, int depth, ObjectID *id_out) {
-    (void)entries; (void)count; (void)depth; (void)id_out;
-    return -1; // TODO
+    Tree tree;
+    tree.count = 0;
+
+    int i = 0;
+    while (i < count) {
+        const char *p = entries[i].path;
+        for (int d = 0; d < depth; d++) { p = strchr(p, '/') + 1; }
+
+        TreeEntry *te = &tree.entries[tree.count++];
+        te->mode = entries[i].mode;
+        strncpy(te->name, p, sizeof(te->name) - 1);
+        te->name[sizeof(te->name) - 1] = '\0';
+        te->hash = entries[i].hash;
+        i++;
+    }
+
+    void *tree_data;
+    size_t tree_len;
+    if (tree_serialize(&tree, &tree_data, &tree_len) != 0) return -1;
+    int rc = object_write(OBJ_TREE, tree_data, tree_len, id_out);
+    free(tree_data);
+    return rc;
 }
 
 int tree_from_index(ObjectID *id_out) {
