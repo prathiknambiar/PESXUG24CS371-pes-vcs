@@ -7,7 +7,15 @@
 //
 // PROVIDED functions: compute_hash, object_path, object_exists, hash_to_hex, hex_to_hash
 // TODO functions:     object_write, object_read
-
+/*
+ * object_write: stores data as "<type> <size>\0<data>" in the object store.
+ * The full object is SHA-256 hashed to produce the filename.
+ * Uses atomic temp+rename to avoid partial writes on crash.
+ * Deduplication is free — identical content = identical hash = skip write.
+ *
+ * object_read: loads and verifies an object by recomputing its hash.
+ * Returns only the data portion (after the null separator in the header).
+ */
 #include "pes.h"
 #include <stdio.h>
 #include <stdlib.h>
