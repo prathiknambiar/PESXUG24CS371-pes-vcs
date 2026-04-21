@@ -159,12 +159,39 @@ static int write_tree_level(IndexEntry *entries, int count, int depth, ObjectID 
         const char *p = entries[i].path;
         for (int d = 0; d < depth; d++) { p = strchr(p, '/') + 1; }
 
-        TreeEntry *te = &tree.entries[tree.count++];
-        te->mode = entries[i].mode;
-        strncpy(te->name, p, sizeof(te->name) - 1);
-        te->name[sizeof(te->name) - 1] = '\0';
-        te->hash = entries[i].hash;
-        i++;
+        const char *slash = strchr(p, '/');
+        if (slash) {
+            size_t prefix_len = (size_t)(slash - p);
+            char dir_name[256];
+            if (prefix_len >= sizeof(dir_name)) return -1;
+            memcpy(dir_name, p, prefix_len);
+            dir_name[prefix_len] = '\0';
+
+            int j = i;
+            while (j < count) {
+                const char *q = entries[j].path;
+                for (int d = 0; d < depth; d++) { q = strchr(q, '/') + 1; }
+                if (strncmp(q, dir_name, prefix_len) != 0 || q[prefix_len] != '/') break;
+                j++;
+            }
+
+            ObjectID sub_id;
+            if (write_tree_level(entries + i, j - i, depth + 1, &sub_id) != 0) return -1;
+
+            TreeEntry *te = &tree.entries[tree.count++];
+            te->mode = 0040000;
+            strncpy(te->name, dir_name, sizeof(te->name) - 1);
+            te->name[sizeof(te->name) - 1] = '\0';
+            te->hash = sub_id;
+            i = j;
+        } else {
+            TreeEntry *te = &tree.entries[tree.count++];
+            te->mode = entries[i].mode;
+            strncpy(te->name, p, sizeof(te->name) - 1);
+            te->name[sizeof(te->name) - 1] = '\0';
+            te->hash = entries[i].hash;
+            i++;
+        }
     }
 
     void *tree_data;
