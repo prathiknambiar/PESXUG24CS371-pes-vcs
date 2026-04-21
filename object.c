@@ -176,6 +176,10 @@ int object_read(const ObjectID *id, ObjectType *type_out, void **data_out, size_
     if (fread(buf, 1, file_size, f) != file_size) { free(buf); fclose(f); return -1; }
     fclose(f);
 
+    ObjectID computed;
+    compute_hash(buf, file_size, &computed);
+    if (memcmp(computed.hash, id->hash, HASH_SIZE) != 0) { free(buf); return -1; }
+
     uint8_t *null_pos = memchr(buf, '\0', file_size);
     if (!null_pos) { free(buf); return -1; }
 
@@ -184,7 +188,15 @@ int object_read(const ObjectID *id, ObjectType *type_out, void **data_out, size_
     else if (strncmp((char *)buf, "commit ", 7) == 0) *type_out = OBJ_COMMIT;
     else { free(buf); return -1; }
 
-    free(buf);
-    return -1; // TODO: integrity check + return data
-}
+    uint8_t *data_start = null_pos + 1;
+    size_t data_len = file_size - (size_t)(data_start - buf);
 
+    *data_out = malloc(data_len + 1);
+    if (!*data_out) { free(buf); return -1; }
+    memcpy(*data_out, data_start, data_len);
+    ((uint8_t *)*data_out)[data_len] = '\0';
+    *len_out = data_len;
+
+    free(buf);
+    return 0;
+}
